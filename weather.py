@@ -1,0 +1,111 @@
+"""Gets live Singapore forecasts from data.gov.sg and picks the right one."""
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+BASE_URL = "https://api-open.data.gov.sg/v2/real-time/api/"
+SG_TIME = timezone(timedelta(hours=8))
+
+# The 24-hour forecast only knows 5 regions, so each area is matched to one.
+# This grouping is our own approximation, not an official list.
+REGION_AREAS = {
+    "north": ["Central Water Catchment", "Lim Chu Kang", "Mandai", "Seletar",
+              "Sembawang", "Sungei Kadut", "Woodlands", "Yishun"],
+    "south": ["Bukit Merah", "City", "Queenstown", "Sentosa",
+              "Southern Islands", "Tanglin"],
+    "east": ["Bedok", "Changi", "Hougang", "Marine Parade", "Pasir Ris",
+             "Paya Lebar", "Pulau Tekong", "Pulau Ubin", "Punggol",
+             "Sengkang", "Tampines"],
+    "west": ["Boon Lay", "Bukit Batok", "Bukit Panjang", "Choa Chu Kang",
+             "Clementi", "Jalan Bahar", "Jurong East", "Jurong Island",
+             "Jurong West", "Pioneer", "Tengah", "Tuas", "Western Islands",
+             "Western Water Catchment"],
+    "central": ["Ang Mo Kio", "Bishan", "Bukit Timah", "Geylang", "Kallang",
+                "Novena", "Serangoon", "Toa Payoh"],
+}
+# Flip it round for easy lookup: {"Bedok": "east", "Clementi": "west", ...}
+AREA_TO_REGION = {area: region
+                  for region, areas in REGION_AREAS.items()
+                  for area in areas}
+
+
+class WeatherError(Exception):
+    """Raised when the weather service fails or sends back unusable data."""
+
+
+def fetch_json(name):
+    """Download one forecast from data.gov.sg and return its "data" part."""
+    try:
+        response = requests.get(BASE_URL + name, timeout=10)
+        response.raise_for_status()
+        return response.json()["data"]
+    except (requests.RequestException, KeyError, TypeError) as error:
+        raise WeatherError("Could not get the weather forecast. "
+                           "Check your connection and try again.") from error
+
+
+def fetch_forecasts():
+    """Return the newest 2-hour and 24-hour forecasts as a pair."""
+    try:
+        two_hour = fetch_json("two-hr-forecast")["items"][0]
+        full_day = fetch_json("twenty-four-hr-forecast")["records"][0]
+        return two_hour, full_day
+    except (KeyError, IndexError, TypeError) as error:
+        raise WeatherError("The weather service sent back no forecast. "
+                           "Try again in a few minutes.") from error
+
+
+def covers(period, when):
+    """Return True if the time falls inside a period's start and end."""
+    start = datetime.fromisoformat(period["start"])
+    end = datetime.fromisoformat(period["end"])
+    return start <= when < end
+
+
+def label(period):
+    """Write a period as text like "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM"."""
+    # Built from the dates because the service's own text can show the wrong day.
+    def show(moment):
+        """Format one date and time without a leading zero on the hour."""
+        when = datetime.fromisoformat(moment)
+        return f"{when:%a %d %b} {when.hour % 12 or 12} {when:%p}"
+    return show(period["start"]) + " to " + show(period["end"])
+
+
+def pick_forecast(area, when, two_hour, full_day):
+    """Return the forecast for an area and time, or None if not covered."""
+    if covers(two_hour["valid_period"], when):
+        for entry in two_hour["forecasts"]:
+            if entry["area"] == area:
+                return {"place": area,
+                        "period": label(two_hour["valid_period"]),
+                        "forecast": entry["forecast"]}
+
+    region = AREA_TO_REGION[area]
+    for period in full_day["periods"]:
+        if covers(period["timePeriod"], when):
+            return {"place": region + " region",
+                    "period": label(period["timePeriod"]),
+                    "forecast": period["regions"][region]["text"]}
+    return None
+
+
+def region_outlook(area, full_day):
+    """Return every 24-hour period for an area's region, for alternatives."""
+    region = AREA_TO_REGION[area]
+    return [{"period": label(period["timePeriod"]),
+             "forecast": period["regions"][region]["text"]}
+            for period in full_day["periods"]]
+
+
+# Runs only with "python weather.py", not when another file imports this one.
+if __name__ == "__main__":
+    try:
+        two_hour, full_day = fetch_forecasts()
+        now = datetime.now(SG_TIME)
+        print("Clementi now:", pick_forecast("Clementi", now, two_hour, full_day))
+        print("Next periods:")
+        for item in region_outlook("Clementi", full_day):
+            print(" -", item["period"], "->", item["forecast"])
+    except WeatherError as error:
+        print(error)
