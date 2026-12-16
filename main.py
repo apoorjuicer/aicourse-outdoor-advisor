@@ -1,5 +1,5 @@
 """Outdoor plan advisor: checks your plan against live Singapore weather."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from advisor import AdvisorError, extract_plan, give_advice
 from weather import (SG_TIME, WeatherError, fetch_forecasts, fetch_psi, label,
@@ -50,7 +50,8 @@ def find_problem(plan):
         missing.append("what time")
     if missing:
         return "I still need to know " + " and ".join(missing) + "."
-    if plan["time"] < datetime.now(SG_TIME):
+    # Allow 10 minutes, so a plan for "now" isn't rejected while Gemini replies.
+    if plan["time"] < datetime.now(SG_TIME) - timedelta(minutes=10):
         return "That time has already passed. Please give a later time."
     return None
 
@@ -110,6 +111,10 @@ def main():
             print("\n" + advise(plan))
         except (AdvisorError, WeatherError) as error:
             print("\nSorry: " + str(error))
+        except KeyboardInterrupt:  # Ctrl+C while waiting for a reply
+            break
+        except Exception:  # safety net: odd data must never crash the app
+            print("\nSorry: something unexpected went wrong. Please try again.")
     print("\nGoodbye!")
 
 

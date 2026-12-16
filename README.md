@@ -53,31 +53,39 @@ A weather app tells you the forecast, but you still have to find the right area 
 
 ## Usage Examples
 
-**A plan with details missing**
+**A plan with a detail missing**
 
 ```
-Your plan: Is it okay to go cycling later?
+Your plan: i want to take my dog out at jurong lake gardens
 
-I still need to know where in Singapore and what time.
+I still need to know what time.
 ```
 
-**Filling in the details, then a follow-up**
+**A plan that clashes with the weather**
 
 ```
-Your plan: Bedok, 8pm
+Your plan: i want to take my dog out at jurong lake gardens and 5pm
 
-Checking: cycling, Bedok, Thu 17 Dec 8 PM
-Verdict: Go
-Reason: The forecast for Thursday 17 December, 08:00 PM ("Thu 17 Dec 6 PM to Fri 18 Dec 6 AM") is "Cloudy".
-Alternative: Bring your water bottle and a small towel to stay refreshed during your ride.
-
-Your plan: what about 5pm?
-
-Checking: cycling, Bedok, Thu 17 Dec 5 PM
+Checking: take my dog out, Jurong East, Thu 17 Dec 5 PM
+Air quality now: PSI 27 (Good)
 Verdict: Don't go
-Reason: The forecast for "Thu 17 Dec 12 PM to Thu 17 Dec 6 PM" predicts "Thundery Showers".
-Alternative: Consider the drier period "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" which is forecast as "Cloudy".
+Reason: The forecast for the planned time ("Thu 17 Dec 12 PM to Thu 17 Dec 6 PM") is "Thundery Showers".
+Alternative: Consider going during the drier period from Thu 17 Dec 6 PM to Fri 18 Dec 6 AM which is forecast to be Cloudy.
 ```
+
+**The same plan at a better time**
+
+```
+Your plan: i want to take my dog out at jurong lake gardens and 7pm
+
+Checking: take my dog out, Jurong East, Thu 17 Dec 7 PM
+Air quality now: PSI 27 (Good)
+Verdict: Go
+Reason: The forecast for the period "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" is "Cloudy".
+Alternative: Bring extra water for your dog to stay hydrated during the walk.
+```
+
+The app remembers your last plan, so you can also just type `7pm` or `what about 7pm?` instead of the whole plan again.
 
 Type `help` to see what the app can do, or `quit` to close it.
 

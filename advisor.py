@@ -11,7 +11,7 @@ from google.genai import types
 from weather import AREA_TO_REGION, SG_TIME
 
 # Tried in order. If one is busy or out of free quota, the next is used.
-MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 EXTRACT_PROMPT = f"""You read outdoor plans in Singapore and pull out the details.
 Reply only in JSON with exactly these keys:
@@ -41,13 +41,18 @@ Choose one verdict:
 - "Go": no rain in the forecast, and current_psi is 100 or below
 If current_psi is null, decide from the rain alone and don't mention air quality.
 
+Sound like a friendly local who knows the weather: warm, natural and upbeat, and
+talk about the user's own activity. Write times the way people say them, such as
+"from noon to 6 PM". Don't use quotation marks, emojis or slang, and never make
+bad weather sound better than it is.
+
 Reply in plain text with exactly these three lines:
 Verdict: Go, Risky or Don't go
-Reason: one sentence that quotes the forecast and its period, and also the PSI
-if it is above 100
-Alternative: one sentence. If the verdict is "Go", give one useful tip.
-Otherwise suggest a drier upcoming period from the data, or an indoor option
-if there is none."""
+Reason: one or two sentences that name the forecast and when it applies, and say
+what it means for this activity. Include the PSI if it is above 100.
+Alternative: one or two sentences. If the verdict is "Go", give one useful tip
+for this activity. Otherwise suggest a drier upcoming period from the data, or
+an indoor option if there is none."""
 
 
 class AdvisorError(Exception):
@@ -113,6 +118,8 @@ def extract_plan(text, previous=None):
         raise AdvisorError("Gemini's reply could not be read. Please try again.") from error
 
     # Check Gemini's answer instead of trusting it.
+    if not isinstance(activity, str):
+        activity = None
     if not isinstance(area, str) or area not in AREA_TO_REGION:
         area = None
     try:
@@ -141,3 +148,15 @@ def give_advice(plan, forecast, outlook, psi):
         "current_psi": psi,
     }
     return ask(json.dumps(data, indent=2), ADVISOR_PROMPT)
+
+
+# Runs only with "python advisor.py": checks that your key can use each model.
+if __name__ == "__main__":
+    load_dotenv()
+    test_client = genai.Client(api_key=os.getenv("GOOGLE_API_KEY"))
+    for name in MODELS:
+        try:
+            test_client.models.generate_content(model=name, contents="Say hi")
+            print(name, "-> works")
+        except Exception as error:
+            print(name, "-> failed:", getattr(error, "code", None) or error)
