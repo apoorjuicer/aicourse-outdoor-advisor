@@ -1,0 +1,1 @@
+# aicourse-outdoor-advisor
