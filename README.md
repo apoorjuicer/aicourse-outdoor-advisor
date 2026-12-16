@@ -53,22 +53,30 @@ A weather app tells you the forecast, but you still have to find the right area 
 
 ## Usage Examples
 
-**A complete plan**
-
-```
-Your plan: Run at Clementi at 5pm
-
-Verdict: Don't go
-Reason: There are "Thundery Showers" in the forecast for "Thu 17 Dec 12 PM to Thu 17 Dec 6 PM".
-Alternative: Consider the drier upcoming period from "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" which is forecast to be "Cloudy".
-```
-
 **A plan with details missing**
 
 ```
 Your plan: Is it okay to go cycling later?
 
-I still need to know where in Singapore and what time. Please type the whole plan again.
+I still need to know where in Singapore and what time.
+```
+
+**Filling in the details, then a follow-up**
+
+```
+Your plan: Bedok, 8pm
+
+Checking: cycling, Bedok, Thu 17 Dec 8 PM
+Verdict: Go
+Reason: The forecast for Thursday 17 December, 08:00 PM ("Thu 17 Dec 6 PM to Fri 18 Dec 6 AM") is "Cloudy".
+Alternative: Bring your water bottle and a small towel to stay refreshed during your ride.
+
+Your plan: what about 5pm?
+
+Checking: cycling, Bedok, Thu 17 Dec 5 PM
+Verdict: Don't go
+Reason: The forecast for "Thu 17 Dec 12 PM to Thu 17 Dec 6 PM" predicts "Thundery Showers".
+Alternative: Consider the drier period "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" which is forecast as "Cloudy".
 ```
 
 Type `quit` to close the app.
@@ -77,10 +85,10 @@ Type `quit` to close the app.
 
 - It can only advise on roughly the next 24 hours, because that is as far as the forecasts it uses go.
 - Only the 2-hour forecast is specific to an area. For later times the app uses one of five regions, and the matching of areas to regions in `weather.py` is an approximation.
-- It does not remember earlier plans, so each plan must be typed in full.
+- It remembers only the last plan, and forgets it when the app closes.
 - It looks at the rain forecast only, not at haze, heat or lightning alerts.
 
 ## Future Improvements
 
-- Remember the conversation, so you can ask "what about 7pm?" as a follow-up.
 - Add air quality (PSI) and temperature to the advice.
+- Add a web page so it can be used without a terminal.

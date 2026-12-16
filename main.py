@@ -3,7 +3,7 @@ from datetime import datetime
 
 from advisor import AdvisorError, extract_plan, give_advice
 from weather import (SG_TIME, WeatherError, fetch_forecasts, label,
-                     pick_forecast, region_outlook)
+                     pick_forecast, region_outlook, show_time)
 
 
 def find_problem(plan):
@@ -16,16 +16,14 @@ def find_problem(plan):
     if plan["time"] is None:
         missing.append("what time")
     if missing:
-        return ("I still need to know " + " and ".join(missing)
-                + ". Please type the whole plan again.")
+        return "I still need to know " + " and ".join(missing) + "."
     if plan["time"] < datetime.now(SG_TIME):
         return "That time has already passed. Please give a later time."
     return None
 
 
-def advise(text):
-    """Run every step for one plan and return the reply to show the user."""
-    plan = extract_plan(text)
+def advise(plan):
+    """Check one plan against the forecast and return the reply to show."""
     problem = find_problem(plan)
     if problem:
         return problem
@@ -35,13 +33,17 @@ def advise(text):
     if forecast is None:
         covered = label(full_day["general"]["validPeriod"])
         return f"That time isn't covered yet. The forecast only covers {covered}."
-    return give_advice(plan, forecast, region_outlook(plan["area"], full_day))
+    checking = f"Checking: {plan['activity']}, {plan['area']}, {show_time(plan['time'])}"
+    advice = give_advice(plan, forecast, region_outlook(plan["area"], full_day))
+    return checking + "\n" + advice
 
 
 def main():
     """Keep asking for plans until the user types quit."""
     print("Outdoor plan advisor for Singapore")
-    print('Try: "Run at Clementi at 5pm". Type "quit" to stop.')
+    print('Try: "Run at Clementi at 5pm", then "what about 7pm?".')
+    print('Type "quit" to stop.')
+    plan = None  # the last plan, remembered so follow-up questions work
     while True:
         try:
             text = input("\nYour plan: ").strip()
@@ -53,7 +55,8 @@ def main():
             print("Please type a plan first.")
             continue
         try:
-            print("\n" + advise(text))
+            plan = extract_plan(text, plan)
+            print("\n" + advise(plan))
         except (AdvisorError, WeatherError) as error:
             print("\nSorry: " + str(error))
     print("\nGoodbye!")

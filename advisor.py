@@ -1,6 +1,7 @@
 """Talks to Gemini: reads the user's plan, then gives advice on it."""
 import json
 import os
+import time
 from datetime import datetime
 
 from dotenv import load_dotenv
@@ -17,12 +18,17 @@ Reply only in JSON with exactly these keys:
 - "activity": what the user wants to do, or null
 - "area": one name copied exactly from the area list, or null
 - "time": start time like 2026-12-17T20:00:00+08:00, or null
+- "follow_up": true if the message answers a question about the previous plan
+  or changes part of it, false if it is a new plan or there is no previous plan
 
 Rules:
 - Use the current time given to work out words like "tonight" or "tomorrow 7am".
 - If the user names a landmark, choose the area it is in.
 - If the place or the time is missing or vague (such as "later"), use null.
   Never guess.
+- Only report details the new message gives. Do not copy them from the previous
+  plan. Use null for the rest.
+- In a follow-up, work out words like "an hour later" from the previous time.
 
 Area list: {", ".join(sorted(AREA_TO_REGION))}"""
 
@@ -60,35 +66,47 @@ def ask(prompt, system, json_mode=False):
         response_mime_type="application/json" if json_mode else "text/plain",
     )
     client = genai.Client(api_key=key)
-    last_error = None
-    for model in MODELS:
-        try:
-            response = client.models.generate_content(
-                model=model, contents=prompt, config=config)
-            if response.text and response.text.strip():
-                return response.text.strip()
-        except Exception as error:  # any failure: remember it, try the next model
-            last_error = error
-
-    code = getattr(last_error, "code", None)
-    if code in (400, 401, 403):
-        message = "Gemini rejected the request. Check the API key in your .env file."
-    elif code == 429:
-        message = "The free Gemini limit is used up. Wait a minute and try again."
-    elif last_error is None:
-        message = "Gemini sent back an empty reply. Please try again."
-    else:
-        message = "Could not reach Gemini. Check your connection and try again."
-    raise AdvisorError(message) from last_error
+    codes = []  # error number of each failed try (None if there was no number)
+    for attempt in range(2):
+        if attempt > 0:
+            time.sleep(3)  # most busy errors clear up within seconds
+        for model in MODELS:
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=prompt, config=config)
+                if response.text and response.text.strip():
+                    return response.text.strip()
+                codes.append("empty")
+            except Exception as error:  # any failure: note it, try the next model
+                codes.append(getattr(error, "code", None))
+    raise AdvisorError(explain_failure(codes))
 
 
-def extract_plan(text):
-    """Turn the user's words into a dictionary of activity, area and time."""
+def explain_failure(codes):
+    """Turn the error numbers from every try into one clear message."""
+    if 401 in codes or 403 in codes or 400 in codes:
+        return "Gemini rejected the request. Check the API key in your .env file."
+    if 429 in codes:
+        return "The free Gemini limit is used up. Wait a minute and try again."
+    if 500 in codes or 503 in codes:
+        return "Gemini is busy right now. Please try again in a moment."
+    if 404 in codes:
+        return "The Gemini model was not found. Check MODELS in advisor.py."
+    if "empty" in codes:
+        return "Gemini sent back an empty reply. Please try again."
+    return "Could not reach Gemini. Check your connection and try again."
+
+
+def extract_plan(text, previous=None):
+    """Turn the user's words into a plan, filling gaps from the previous one."""
     now = datetime.now(SG_TIME)
-    prompt = f"Current time: {now:%A} {now.isoformat(timespec='minutes')}\nPlan: {text}"
+    prompt = (f"Current time: {now:%A} {now.isoformat(timespec='minutes')}\n"
+              f"Previous plan: {json.dumps(previous, default=str)}\n"
+              f"New message: {text}")
     try:
-        plan = json.loads(ask(prompt, EXTRACT_PROMPT, json_mode=True))
-        activity, area, when = plan.get("activity"), plan.get("area"), plan.get("time")
+        reply = json.loads(ask(prompt, EXTRACT_PROMPT, json_mode=True))
+        activity, area, when = reply.get("activity"), reply.get("area"), reply.get("time")
+        follow_up = reply.get("follow_up") is True
     except (ValueError, AttributeError) as error:
         raise AdvisorError("Gemini's reply could not be read. Please try again.") from error
 
@@ -101,7 +119,13 @@ def extract_plan(text):
             when = when.replace(tzinfo=SG_TIME)
     except (TypeError, ValueError):
         when = None
-    return {"activity": activity, "area": area, "time": when}
+    plan = {"activity": activity, "area": area, "time": when}
+
+    # Memory: a follow-up keeps any old detail that the new message didn't give.
+    if previous and follow_up:
+        for key in plan:
+            plan[key] = plan[key] or previous[key]
+    return plan
 
 
 def give_advice(plan, forecast, outlook):

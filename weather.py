@@ -62,14 +62,18 @@ def covers(period, when):
     return start <= when < end
 
 
+def show_time(when):
+    """Write a date and time as text like "Thu 17 Dec 6 PM"."""
+    minutes = f":{when:%M}" if when.minute else ""
+    return f"{when:%a %d %b} {when.hour % 12 or 12}{minutes} {when:%p}"
+
+
 def label(period):
     """Write a period as text like "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM"."""
     # Built from the dates because the service's own text can show the wrong day.
-    def show(moment):
-        """Format one date and time without a leading zero on the hour."""
-        when = datetime.fromisoformat(moment)
-        return f"{when:%a %d %b} {when.hour % 12 or 12} {when:%p}"
-    return show(period["start"]) + " to " + show(period["end"])
+    start = datetime.fromisoformat(period["start"])
+    end = datetime.fromisoformat(period["end"])
+    return show_time(start) + " to " + show_time(end)
 
 
 def pick_forecast(area, when, two_hour, full_day):
