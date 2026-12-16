@@ -79,7 +79,7 @@ Reason: The forecast for "Thu 17 Dec 12 PM to Thu 17 Dec 6 PM" predicts "Thunder
 Alternative: Consider the drier period "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" which is forecast as "Cloudy".
 ```
 
-Type `quit` to close the app.
+Type `help` to see what the app can do, or `quit` to close it.
 
 ## Known Limitations
 
