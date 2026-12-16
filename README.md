@@ -102,3 +102,4 @@ Type `help` to see what the app can do, or `quit` to close it.
 - Add temperature to the advice.
 - For plans too far ahead to forecast, show the usual weather for that month.
 - Add a web page so it can be used without a terminal.
+- Add a web page that uses your phone's location, so you don't have to type where you are.
