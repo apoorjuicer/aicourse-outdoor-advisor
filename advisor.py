@@ -33,16 +33,18 @@ Rules:
 Area list: {", ".join(sorted(AREA_TO_REGION))}"""
 
 ADVISOR_PROMPT = """You are an outdoor plan advisor for people in Singapore.
-Use ONLY the forecast data provided. Never add weather facts of your own.
+Use ONLY the data provided. Never add weather or air quality facts of your own.
 
 Choose one verdict:
-- "Don't go": thundery showers or heavy rain, and the activity is outdoors
-- "Risky": any other rain or showers
-- "Go": no rain in the forecast
+- "Don't go": thundery showers or heavy rain, or current_psi above 200
+- "Risky": any other rain or showers, or current_psi from 101 to 200
+- "Go": no rain in the forecast, and current_psi is 100 or below
+If current_psi is null, decide from the rain alone and don't mention air quality.
 
 Reply in plain text with exactly these three lines:
 Verdict: Go, Risky or Don't go
-Reason: one sentence that quotes the forecast and its period
+Reason: one sentence that quotes the forecast and its period, and also the PSI
+if it is above 100
 Alternative: one sentence. If the verdict is "Go", give one useful tip.
 Otherwise suggest a drier upcoming period from the data, or an indoor option
 if there is none."""
@@ -128,13 +130,14 @@ def extract_plan(text, previous=None):
     return plan
 
 
-def give_advice(plan, forecast, outlook):
-    """Ask Gemini for a verdict based only on the forecast we looked up."""
+def give_advice(plan, forecast, outlook, psi):
+    """Ask Gemini for a verdict based only on the data we looked up."""
     data = {
         "activity": plan["activity"],
         "area": plan["area"],
         "planned_time": plan["time"].strftime("%A %d %B, %I:%M %p"),
         "forecast_for_planned_time": forecast,
         "upcoming_periods": outlook,
+        "current_psi": psi,
     }
     return ask(json.dumps(data, indent=2), ADVISOR_PROMPT)

@@ -55,6 +55,24 @@ def fetch_forecasts():
                            "Try again in a few minutes.") from error
 
 
+def fetch_psi(area):
+    """Return the current 24-hour PSI for an area's region, or None if unavailable."""
+    try:
+        readings = fetch_json("psi")["items"][0]["readings"]
+        return int(readings["psi_twenty_four_hourly"][AREA_TO_REGION[area]])
+    except (WeatherError, KeyError, IndexError, TypeError, ValueError):
+        return None  # air quality is an extra, so the app carries on without it
+
+
+def psi_band(psi):
+    """Return NEA's name for a PSI value."""
+    for limit, name in ((50, "Good"), (100, "Moderate"), (200, "Unhealthy"),
+                        (300, "Very unhealthy")):
+        if psi <= limit:
+            return name
+    return "Hazardous"
+
+
 def covers(period, when):
     """Return True if the time falls inside a period's start and end."""
     start = datetime.fromisoformat(period["start"])
@@ -108,6 +126,7 @@ if __name__ == "__main__":
         two_hour, full_day = fetch_forecasts()
         now = datetime.now(SG_TIME)
         print("Clementi now:", pick_forecast("Clementi", now, two_hour, full_day))
+        print("PSI now:", fetch_psi("Clementi"))
         print("Next periods:")
         for item in region_outlook("Clementi", full_day):
             print(" -", item["period"], "->", item["forecast"])

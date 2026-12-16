@@ -2,8 +2,8 @@
 from datetime import datetime
 
 from advisor import AdvisorError, extract_plan, give_advice
-from weather import (SG_TIME, WeatherError, fetch_forecasts, label,
-                     pick_forecast, region_outlook, show_time)
+from weather import (SG_TIME, WeatherError, fetch_forecasts, fetch_psi, label,
+                     pick_forecast, psi_band, region_outlook, show_time)
 
 
 def find_problem(plan):
@@ -22,6 +22,17 @@ def find_problem(plan):
     return None
 
 
+def air_quality(psi):
+    """Write the air quality line, with extra care advice when it is hazy."""
+    if psi is None:
+        return "Air quality: not available right now"
+    line = f"Air quality now: PSI {psi} ({psi_band(psi)})"
+    if psi > 100:
+        line += (". Children, the elderly, pregnant women and anyone with heart"
+                 " or lung disease should take extra care.")
+    return line
+
+
 def advise(plan):
     """Check one plan against the forecast and return the reply to show."""
     problem = find_problem(plan)
@@ -34,8 +45,9 @@ def advise(plan):
         covered = label(full_day["general"]["validPeriod"])
         return f"That time isn't covered yet. The forecast only covers {covered}."
     checking = f"Checking: {plan['activity']}, {plan['area']}, {show_time(plan['time'])}"
-    advice = give_advice(plan, forecast, region_outlook(plan["area"], full_day))
-    return checking + "\n" + advice
+    psi = fetch_psi(plan["area"])
+    advice = give_advice(plan, forecast, region_outlook(plan["area"], full_day), psi)
+    return "\n".join([checking, air_quality(psi), advice])
 
 
 def main():
