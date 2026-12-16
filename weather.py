@@ -55,6 +55,23 @@ def fetch_forecasts():
                            "Try again in a few minutes.") from error
 
 
+def fetch_daily_outlook():
+    """Return one whole-day forecast for each of the next 4 days."""
+    try:
+        days = fetch_json("four-day-outlook")["records"][0]["forecasts"]
+        outlook = []
+        for day in days:
+            date = datetime.fromisoformat(day["timestamp"])
+            outlook.append({"date": f"{date:%Y-%m-%d}",
+                            "place": "all of Singapore",
+                            "period": f"whole day, {date:%a %d %b}",
+                            "forecast": day["forecast"]["summary"]})
+        return outlook
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise WeatherError("The weather service sent back no 4-day forecast. "
+                           "Try again in a few minutes.") from error
+
+
 def fetch_psi(area):
     """Return the current 24-hour PSI for an area's region, or None if unavailable."""
     try:
@@ -129,6 +146,9 @@ if __name__ == "__main__":
         print("PSI now:", fetch_psi("Clementi"))
         print("Next periods:")
         for item in region_outlook("Clementi", full_day):
+            print(" -", item["period"], "->", item["forecast"])
+        print("Next days:")
+        for item in fetch_daily_outlook():
             print(" -", item["period"], "->", item["forecast"])
     except WeatherError as error:
         print(error)

@@ -2,8 +2,8 @@
 from datetime import datetime, timedelta
 
 from advisor import AdvisorError, extract_plan, give_advice
-from weather import (SG_TIME, WeatherError, fetch_forecasts, fetch_psi, label,
-                     pick_forecast, psi_band, region_outlook, show_time)
+from weather import (SG_TIME, WeatherError, fetch_daily_outlook, fetch_forecasts,
+                     fetch_psi, pick_forecast, psi_band, region_outlook, show_time)
 
 HELP_TEXT = """I check outdoor plans in Singapore against live weather and air quality.
 
@@ -18,7 +18,7 @@ Then ask follow-ups about the same plan:
 You get a verdict (Go, Risky or Don't go), the reason and an alternative.
 
 I can't:
-  - look further ahead than about 24 hours
+  - look further ahead than about 4 days
   - remember more than your last plan
 
 Commands: help, quit"""
@@ -76,11 +76,23 @@ def advise(plan):
     two_hour, full_day = fetch_forecasts()
     forecast = pick_forecast(plan["area"], plan["time"], two_hour, full_day)
     if forecast is None:
-        covered = label(full_day["general"]["validPeriod"])
-        return f"That time isn't covered yet. The forecast only covers {covered}."
+        return advise_later_day(plan)
     psi = fetch_psi(plan["area"])
     advice = give_advice(plan, forecast, region_outlook(plan["area"], full_day), psi)
     return "\n".join(["Checking: " + describe(plan), air_quality(psi), advice])
+
+
+def advise_later_day(plan):
+    """Advise on a plan up to 4 days ahead, using the whole-day forecasts."""
+    days = fetch_daily_outlook()
+    date = f"{plan['time']:%Y-%m-%d}"
+    forecast = next((day for day in days if day["date"] == date), None)
+    if forecast is None:
+        return "That's too far ahead. I can only see about 4 days into the future."
+    # No PSI here: today's air quality says nothing about a later day.
+    advice = give_advice(plan, forecast, days, None)
+    note = "Early outlook for the whole day, so check again nearer the time."
+    return "\n".join(["Checking: " + describe(plan), note, advice])
 
 
 def main():

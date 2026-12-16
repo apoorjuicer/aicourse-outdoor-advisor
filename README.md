@@ -10,7 +10,7 @@ A weather app tells you the forecast, but you still have to find the right area 
 
 - **Language:** Python 3.10 or later
 - **AI:** Google Gemini API, through `google-genai`
-- **Weather data:** data.gov.sg 2-hour and 24-hour forecasts, and air quality (PSI). No key needed
+- **Weather data:** data.gov.sg 2-hour, 24-hour and 4-day forecasts, and air quality (PSI). No key needed
 - **Other libraries:** `requests` to fetch the weather, `python-dotenv` to load the API key
 
 | File | What it does |
@@ -91,7 +91,7 @@ Type `help` to see what the app can do, or `quit` to close it.
 
 ## Known Limitations
 
-- It can only advise on roughly the next 24 hours, because that is as far as the forecasts it uses go.
+- It can only look about 4 days ahead. Beyond roughly 24 hours it uses one forecast for the whole day and all of Singapore, so that advice is less exact.
 - Only the 2-hour forecast is specific to an area. For later times the app uses one of five regions, and the matching of areas to regions in `weather.py` is an approximation.
 - It remembers only the last plan, and forgets it when the app closes.
 - The PSI is the current reading, not a forecast, so it may change before a later plan.
