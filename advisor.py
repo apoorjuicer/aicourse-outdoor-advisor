@@ -125,7 +125,11 @@ def extract_plan(text, previous=None):
     plan = {"activity": activity, "area": area, "time": when}
 
     # Memory: a follow-up keeps any old detail that the new message didn't give.
+    # It must change something, so "i like dog food" doesn't repeat the old plan.
     if previous and follow_up:
+        new_activity = activity and activity.lower() != str(previous["activity"]).lower()
+        if not (area or when or new_activity):
+            return {"activity": None, "area": None, "time": None}
         for key in plan:
             plan[key] = plan[key] or previous[key]
     return plan

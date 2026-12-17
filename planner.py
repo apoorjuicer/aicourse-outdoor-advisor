@@ -82,10 +82,14 @@ def rate_forecast(forecast):
     elif forecast["rain_soon"]:
         level = "care"
         reason = f"It starts dry, but rain is due from {forecast['rain_soon']}"
+    elif is_rainy(text):  # such as "Afternoon thundery showers" for a 7 PM plan
+        level = "good"
+        reason = f"Official forecast is dry at this time (its rain is at another time: {text})"
     else:
         level = "good"
         reason = f"No rain in the official forecast at this time: {text}"
-    return {"name": "Forecast", "value": text, "band": STATUS[level],
+    band = "Dry at your time" if level == "good" and is_rainy(text) else STATUS[level]
+    return {"name": "Forecast", "value": text, "band": band,
             "level": level, "reason": reason}
 
 
