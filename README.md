@@ -93,6 +93,7 @@ Type `help` to see what the app can do, or `quit` to close it.
 
 - It can only look about 4 days ahead. Beyond roughly 24 hours it uses one forecast for the whole day and all of Singapore, so that advice is less exact.
 - Only the 2-hour forecast is specific to an area. For later times the app uses one of five regions, and the matching of areas to regions in `weather.py` is an approximation.
+- It doesn't ask how long you'll be out. It warns you if rain is due within 2 hours of your start time, so it may miss rain that comes later than that.
 - It remembers only the last plan, and forgets it when the app closes.
 - The PSI is the current reading, not a forecast, so it may change before a later plan.
 - It does not check heat or lightning alerts.

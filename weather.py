@@ -129,6 +129,33 @@ def pick_forecast(area, when, two_hour, full_day):
     return None
 
 
+def is_rainy(forecast):
+    """Return True if a forecast text mentions any kind of rain."""
+    words = ("rain", "shower", "drizzle", "thunder")
+    return any(word in forecast.lower() for word in words)
+
+
+def find_rain_soon(area, when, two_hour, full_day, hours=2):
+    """Return when rain is due soon after a start time, or None if it isn't."""
+    # The 2-hour forecast is more exact, so only look at what comes after it.
+    looked_until = when
+    if covers(two_hour["valid_period"], when):
+        looked_until = datetime.fromisoformat(two_hour["valid_period"]["end"])
+
+    for period in full_day["periods"]:
+        start = datetime.fromisoformat(period["timePeriod"]["start"])
+        end = datetime.fromisoformat(period["timePeriod"]["end"])
+        forecast = period["regions"][AREA_TO_REGION[area]]["text"]
+        rain_start = max(start, looked_until)
+        if (is_rainy(forecast) and rain_start < end
+                and when < rain_start <= when + timedelta(hours=hours)):
+            minutes = int((rain_start - when).total_seconds() // 60)
+            return {"forecast": forecast,
+                    "rain_due_from": show_time(rain_start),
+                    "dry_minutes_from_start": minutes}
+    return None
+
+
 def region_outlook(area, full_day):
     """Return every 24-hour period for an area's region, for alternatives."""
     region = AREA_TO_REGION[area]

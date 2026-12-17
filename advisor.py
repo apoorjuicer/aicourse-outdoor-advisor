@@ -15,7 +15,7 @@ MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 EXTRACT_PROMPT = f"""You read outdoor plans in Singapore and pull out the details.
 Reply only in JSON with exactly these keys:
-- "activity": what the user wants to do, or null
+- "activity": what the user wants to do, keeping words like "indoor", or null
 - "area": one name copied exactly from the area list, or null
 - "time": start time like 2026-12-17T20:00:00+08:00, or null
 - "follow_up": true if the message answers a question about the previous plan
@@ -42,6 +42,12 @@ Choose one verdict:
 If current_psi is null, decide from the rain alone and don't mention air quality.
 If the forecast is for a whole day and says rain will come at a different time of
 day from the plan, choose "Go" and mention when the rain is expected.
+If the verdict would be "Go" but rain_soon is not null, choose "Risky" instead.
+In the Reason, say how long it should stay dry (dry_minutes_from_start) and when
+the rain is due. In the Alternative, say what time to finish by or name a drier
+period, without repeating the Reason. Never ask how long the activity takes.
+If the activity is clearly indoors, such as an indoor pool, choose "Go" and only
+mention the weather for getting there.
 
 Sound like a friendly local who knows the weather: warm, natural and upbeat, and
 talk about the user's own activity. Write times the way people say them, such as
@@ -139,7 +145,7 @@ def extract_plan(text, previous=None):
     return plan
 
 
-def give_advice(plan, forecast, outlook, psi):
+def give_advice(plan, forecast, outlook, psi, rain_soon=None):
     """Ask Gemini for a verdict based only on the data we looked up."""
     data = {
         "activity": plan["activity"],
@@ -148,6 +154,7 @@ def give_advice(plan, forecast, outlook, psi):
         "forecast_for_planned_time": forecast,
         "upcoming_periods": outlook,
         "current_psi": psi,
+        "rain_soon": rain_soon,
     }
     return ask(json.dumps(data, indent=2), ADVISOR_PROMPT)
 

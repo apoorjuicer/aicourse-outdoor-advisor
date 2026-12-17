@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 
 from advisor import AdvisorError, extract_plan, give_advice
 from weather import (SG_TIME, WeatherError, fetch_daily_outlook, fetch_forecasts,
-                     fetch_psi, pick_forecast, psi_band, region_outlook, show_time)
+                     fetch_psi, find_rain_soon, pick_forecast, psi_band,
+                     region_outlook, show_time)
 
 HELP_TEXT = """I check outdoor plans in Singapore against live weather and air quality.
 
@@ -78,7 +79,9 @@ def advise(plan):
     if forecast is None:
         return advise_later_day(plan)
     psi = fetch_psi(plan["area"])
-    advice = give_advice(plan, forecast, region_outlook(plan["area"], full_day), psi)
+    rain_soon = find_rain_soon(plan["area"], plan["time"], two_hour, full_day)
+    outlook = region_outlook(plan["area"], full_day)
+    advice = give_advice(plan, forecast, outlook, psi, rain_soon)
     return "\n".join(["Checking: " + describe(plan), air_quality(psi), advice])
 
 
