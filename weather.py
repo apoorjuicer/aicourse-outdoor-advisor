@@ -68,7 +68,7 @@ def fetch_daily_outlook():
             date = datetime.fromisoformat(day["timestamp"])
             outlook.append({"date": f"{date:%Y-%m-%d}",
                             "place": "all of Singapore",
-                            "period": f"whole day, {date:%a %d %b}",
+                            "period": f"{date:%a %d %b}",
                             "forecast": day["forecast"]["summary"]})
         return outlook
     except (KeyError, IndexError, TypeError, ValueError) as error:

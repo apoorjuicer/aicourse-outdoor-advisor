@@ -77,19 +77,19 @@ There are two ways to use the dashboard:
 - **Type a plan**, such as `take my dog out at jurong lake gardens, 7pm`, and press **Check my plan**. Gemini fills in the controls and explains the verdict.
 - **Choose it yourself** with the activity, location, date and time controls, or click an area on the map. The verdict, cards, map and charts update straight away.
 
-These two examples are real replies from the first version of the app. The dashboard shows the same verdicts with cards, a map and charts.
+**Example 1: a plan that clashes with the weather**
 
-**A plan that clashes with the weather**
+![The dashboard showing a "Don't go" verdict for a dog walk in Jurong East](dashboard.png)
 
-```
-Plan: i want to take my dog out at jurong lake gardens and 5pm
+This is a real run on 17 December 2026, after typing `take my dog out at jurong lake gardens tomorrow 2pm`:
 
-Verdict: Don't go
-Reason: The forecast for the planned time ("Thu 17 Dec 12 PM to Thu 17 Dec 6 PM") is "Thundery Showers".
-Alternative: Consider going during the drier period from Thu 17 Dec 6 PM to Fri 18 Dec 6 AM which is forecast to be Cloudy.
-```
+- Gemini worked out that Jurong Lake Gardens is in Jurong East and that "tomorrow 2pm" is Friday 18 December, 2 PM.
+- The app found thundery showers in the forecast and a 93% chance of rain, so the verdict is **Don't go**.
+- It suggested 8 PM, the nearest time with no warnings.
 
-**The same plan at a better time**
+**Example 2: a plan that works**
+
+This is a real reply from the earlier terminal version, for the same walk on a dry evening:
 
 ```
 Plan: i want to take my dog out at jurong lake gardens and 7pm
@@ -104,7 +104,7 @@ Alternative: Bring extra water for your dog to stay hydrated during the walk.
 - It can only look about 4 days ahead. Beyond roughly 24 hours it uses one official forecast for the whole day and all of Singapore, so that advice is less exact.
 - Only the 2-hour forecast is specific to an area. For later times the app uses one of five regions, and the matching of areas to regions in `weather.py` is an approximation.
 - The official forecast and the chance of rain come from two different services, so they sometimes disagree. The app uses whichever is worse.
-- The PSI is the current reading, not a forecast, so it isn't used for later days.
+- The PSI is the current reading, not a forecast. For later days the app shows it but doesn't count it in the verdict.
 - It treats every activity as outdoors, and it doesn't check heat stress or lightning alerts.
 
 ## Future Improvements

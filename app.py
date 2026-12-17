@@ -25,11 +25,12 @@ h1 {font-size: 2.2rem !important; padding-top: 0 !important;}
 .verdict ul {margin: .4rem 0 0 0; padding-left: 1.1rem;}
 .verdict.good {background: #1E7B64;} .verdict.avoid {background: #B23A22;}
 .verdict.care {background: #F6B93B; color: #2B1E00;}
-.card {background: #FAFCFD; border-top: 6px solid; padding: .9rem 1rem; min-height: 9.2rem;}
+.card {background: #FAFCFD; border-top: 6px solid; padding: .9rem 1rem; min-height: 10.6rem;}
 .card .name {font-size: .95rem; font-weight: 600; color: #3A5364;}
 .card .value {font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700;
   line-height: 1.15; margin: .25rem 0;}
 .card .status {font-size: .95rem; color: #0F2A3D;}
+[data-testid="stDeckGlJsonChart"] [class*="ctrl-group"] {display: none;}
 </style>"""
 
 
@@ -159,7 +160,8 @@ def show_verdict(plan, result):
 def show_cards(result):
     """Draw one card for each condition, with its rating in words and colour."""
     for column, item in zip(st.columns(4), result["conditions"]):
-        size = "1.5rem" if len(item["value"]) > 8 else "2.3rem"
+        length = len(item["value"])
+        size = "2.3rem" if length <= 8 else "1.5rem" if length <= 28 else "1.2rem"
         status = item["band"]
         if item["name"] != "Forecast" and item["level"] in ("care", "avoid"):
             status = f"{item['band']}: {STATUS[item['level']].lower()}"
@@ -205,7 +207,9 @@ def show_map(plan, island):
     ring = pdk.Layer("ScatterplotLayer", id="chosen", data=chosen, filled=False, stroked=True,
                      get_position=["lon", "lat"], get_line_color=[15, 42, 61],
                      get_radius=1250, radius_min_pixels=11, line_width_min_pixels=4)
-    view = pdk.ViewState(latitude=1.345, longitude=103.83, zoom=9.45)
+    # The zoom is fixed, so scrolling the page over the map can't lose the dots.
+    view = pdk.ViewState(latitude=1.345, longitude=103.83, zoom=9.45,
+                         min_zoom=9.45, max_zoom=9.45)
     st.markdown("**Forecast by area** (click a dot to choose it)")
     st.pydeck_chart(pdk.Deck(layers=[dots, ring], initial_view_state=view, map_style=None,
                              tooltip={"text": "{area}\n{forecast}\n{status}"}),

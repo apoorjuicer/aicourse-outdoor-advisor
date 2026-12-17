@@ -89,6 +89,16 @@ def rate_forecast(forecast):
             "level": level, "reason": reason}
 
 
+def rate_air(forecast, psi):
+    """Rate the PSI. For a later day, show the latest reading but don't count it."""
+    name = "Air quality (PSI)"
+    if psi is not None and forecast["early"]:
+        return {"name": name, "value": str(psi), "band": f"{psi_band(psi)} now, not a forecast",
+                "level": "unknown", "reason": None}
+    return rate_number(name, psi, str(psi), None if psi is None else psi_band(psi),
+                       PSI_CARE, PSI_AVOID)
+
+
 def rate_number(name, value, shown, band, care, avoid=None):
     """Rate one number against its limits, or mark it as having no data."""
     if value is None:
@@ -109,16 +119,13 @@ def rate_conditions(area, forecast, hour, psi):
     rain_band = None
     if rain is not None:
         rain_band = "High" if rain >= 60 else "Medium" if rain >= 30 else "Low"
-    # PSI is a reading from now, so it says nothing about a plan on a later day.
-    air = None if forecast["early"] else psi.get(AREA_TO_REGION[area])
     return [
         rate_forecast(forecast),
         rate_number("Chance of rain", rain, f"{rain}%", rain_band, RAIN_CHANCE_CARE),
         rate_number("UV index", uv if uv is None else round(uv),
                     "" if uv is None else str(round(uv)),
                     None if uv is None else uv_band(uv), UV_CARE),
-        rate_number("Air quality (PSI)", air, str(air),
-                    None if air is None else psi_band(air), PSI_CARE, PSI_AVOID),
+        rate_air(forecast, psi.get(AREA_TO_REGION[area])),
     ]
 
 
