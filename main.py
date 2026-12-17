@@ -1,12 +1,9 @@
-"""Outdoor plan advisor: checks your plan against live Singapore weather."""
-from datetime import datetime, timedelta
-
+"""Terminal version of the Outdoor Plan Advisor. The web page is in app.py."""
 from advisor import AdvisorError, extract_plan, give_advice
-from weather import (SG_TIME, WeatherError, fetch_daily_outlook, fetch_forecasts,
-                     fetch_psi, find_rain_soon, pick_forecast, psi_band,
-                     region_outlook, show_time)
+from planner import check_plan, fetch_island, is_past
+from weather import WeatherError, fetch_hourly, show_time
 
-HELP_TEXT = """I check outdoor plans in Singapore against live weather and air quality.
+HELP_TEXT = """I check outdoor plans in Singapore against live weather, UV and air quality.
 
 Tell me what, where and when:
   Run at Clementi at 5pm
@@ -16,7 +13,7 @@ Then ask follow-ups about the same plan:
   what about 8pm?
   how about Bishan instead?
 
-You get a verdict (Go, Risky or Don't go), the reason and an alternative.
+You get a verdict (Go, Risky or Don't go), the reasons and a tip.
 
 I can't:
   - look further ahead than about 4 days
@@ -51,51 +48,32 @@ def find_problem(plan):
         missing.append("what time")
     if missing:
         return "I still need to know " + " and ".join(missing) + "."
-    # Allow 10 minutes, so a plan for "now" isn't rejected while Gemini replies.
-    if plan["time"] < datetime.now(SG_TIME) - timedelta(minutes=10):
+    if is_past(plan["time"]):
         return "That time has already passed. Please give a later time."
     return None
 
 
-def air_quality(psi):
-    """Write the air quality line, with extra care advice when it is hazy."""
-    if psi is None:
-        return "Air quality: not available right now"
-    line = f"Air quality now: PSI {psi} ({psi_band(psi)})"
-    if psi > 100:
-        line += (". Children, the elderly, pregnant women and anyone with heart"
-                 " or lung disease should take extra care.")
-    return line
-
-
 def advise(plan):
-    """Check one plan against the forecast and return the reply to show."""
+    """Check one plan against live data and return the reply to show."""
     problem = find_problem(plan)
     if problem:
         return problem
 
-    two_hour, full_day = fetch_forecasts()
-    forecast = pick_forecast(plan["area"], plan["time"], two_hour, full_day)
-    if forecast is None:
-        return advise_later_day(plan)
-    psi = fetch_psi(plan["area"])
-    rain_soon = find_rain_soon(plan["area"], plan["time"], two_hour, full_day)
-    outlook = region_outlook(plan["area"], full_day)
-    advice = give_advice(plan, forecast, outlook, psi, rain_soon)
-    return "\n".join(["Checking: " + describe(plan), air_quality(psi), advice])
-
-
-def advise_later_day(plan):
-    """Advise on a plan up to 4 days ahead, using the whole-day forecasts."""
-    days = fetch_daily_outlook()
-    date = f"{plan['time']:%Y-%m-%d}"
-    forecast = next((day for day in days if day["date"] == date), None)
-    if forecast is None:
+    island = fetch_island()
+    latitude, longitude = island["places"][plan["area"]]
+    hourly = fetch_hourly(latitude, longitude)
+    result = check_plan(plan["area"], plan["time"], island, hourly)
+    if result is None:
         return "That's too far ahead. I can only see about 4 days into the future."
-    # No PSI here: today's air quality says nothing about a later day.
-    advice = give_advice(plan, forecast, days, None)
-    note = "Early outlook for the whole day, so check again nearer the time."
-    return "\n".join(["Checking: " + describe(plan), note, advice])
+
+    lines = ["Checking: " + describe(plan)]
+    for item in result["conditions"]:
+        lines.append(f"  {item['name']}: {item['value']} ({item['band']})")
+    if result["early"]:
+        lines.append("Early outlook, so check again nearer the time.")
+    lines.append("Verdict: " + result["verdict"])
+    lines.append(give_advice(plan, result))
+    return "\n".join(lines)
 
 
 def main():

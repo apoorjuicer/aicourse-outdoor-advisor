@@ -1,23 +1,41 @@
 # Outdoor Plan Advisor
 
-A command-line app that tells you whether your outdoor plan in Singapore is a good idea, using the live weather forecast and Google Gemini. It is for anyone in Singapore planning a run, a ride, a picnic or any other outdoor activity.
+An interactive dashboard that tells you whether your outdoor plan in Singapore is a good idea, using live weather, UV, air quality and Google Gemini. It is for anyone in Singapore planning a run, a ride, a picnic or any other outdoor activity.
 
 ## Problem Statement
 
-A weather app tells you the forecast, but you still have to find the right area and time, then decide what it means for your plan. This app lets you type the plan in your own words and gives you a verdict, the reason for it and an alternative. This is useful in Singapore, where showers can affect one area or time of day and not another.
+A weather app shows you a forecast, but you still have to find the right area and time, then decide what it means for your plan. This app checks the conditions for your exact plan and gives you one clear recommendation, the reasons behind it and a better time if there is one. This is useful in Singapore, where showers can affect one area or time of day and not another.
 
 ## Technology Stack
 
-- **Language:** Python 3.10 or later
+- **Language:** Python 3.11 or later
 - **AI:** Google Gemini API, through `google-genai`
-- **Weather data:** data.gov.sg 2-hour, 24-hour and 4-day forecasts, and air quality (PSI). No key needed
-- **Other libraries:** `requests` to fetch the weather, `python-dotenv` to load the API key
+- **Dashboard:** Streamlit, with `pydeck` for the map and `altair` for the charts
+- **Live data (no keys needed):**
+  - data.gov.sg: official 2-hour, 24-hour and 4-day forecasts, and air quality (PSI)
+  - [Open-Meteo](https://open-meteo.com/): hourly chance of rain, UV index and feels-like temperature (CC BY 4.0)
+- **Other libraries:** `requests`, `pandas`, `python-dotenv`
 
 | File | What it does |
 |---|---|
-| `main.py` | Runs the app: asks for a plan, runs each step and shows the reply |
+| `app.py` | The dashboard: controls, map, charts and recommendation |
+| `planner.py` | Rates each condition and decides the verdict |
 | `advisor.py` | Holds the system prompts and makes the Gemini calls |
-| `weather.py` | Fetches the forecasts and picks the one that matches the plan |
+| `weather.py` | Fetches the live data and picks the values that match the plan |
+| `main.py` | A simple terminal version that uses the same rules |
+
+### How it decides
+
+Each condition is rated, and the worst rating decides the verdict.
+
+| Condition | Take care (Risky) | Avoid (Don't go) |
+|---|---|---|
+| Official forecast | Rain, or rain due within 2 hours | Thundery showers or heavy rain |
+| Chance of rain | 60% or more | - |
+| UV index | 8 or more | - |
+| Air quality (PSI) | 101 to 200 | Above 200 |
+
+Gemini does two jobs: it turns a typed plan into an activity, area and time, and it explains the verdict. It never decides the verdict or looks up the weather.
 
 ## Setup Instructions
 
@@ -46,28 +64,26 @@ A weather app tells you the forecast, but you still have to find the right area 
    ```
    GOOGLE_API_KEY=your_key
    ```
-7. Run the app:
+7. Run the dashboard, which opens in your browser:
    ```
-   python main.py
+   streamlit run app.py
    ```
+   To use the terminal version instead, run `python main.py`.
 
 ## Usage Examples
 
-**A plan with a detail missing**
+There are two ways to use the dashboard:
 
-```
-Your plan: i want to take my dog out at jurong lake gardens
+- **Type a plan**, such as `take my dog out at jurong lake gardens, 7pm`, and press **Check my plan**. Gemini fills in the controls and explains the verdict.
+- **Choose it yourself** with the activity, location, date and time controls, or click an area on the map. The verdict, cards, map and charts update straight away.
 
-I still need to know what time.
-```
+These two examples are real replies from the first version of the app. The dashboard shows the same verdicts with cards, a map and charts.
 
 **A plan that clashes with the weather**
 
 ```
-Your plan: i want to take my dog out at jurong lake gardens and 5pm
+Plan: i want to take my dog out at jurong lake gardens and 5pm
 
-Checking: take my dog out, Jurong East, Thu 17 Dec 5 PM
-Air quality now: PSI 27 (Good)
 Verdict: Don't go
 Reason: The forecast for the planned time ("Thu 17 Dec 12 PM to Thu 17 Dec 6 PM") is "Thundery Showers".
 Alternative: Consider going during the drier period from Thu 17 Dec 6 PM to Fri 18 Dec 6 AM which is forecast to be Cloudy.
@@ -76,31 +92,22 @@ Alternative: Consider going during the drier period from Thu 17 Dec 6 PM to Fri 
 **The same plan at a better time**
 
 ```
-Your plan: i want to take my dog out at jurong lake gardens and 7pm
+Plan: i want to take my dog out at jurong lake gardens and 7pm
 
-Checking: take my dog out, Jurong East, Thu 17 Dec 7 PM
-Air quality now: PSI 27 (Good)
 Verdict: Go
 Reason: The forecast for the period "Thu 17 Dec 6 PM to Fri 18 Dec 6 AM" is "Cloudy".
 Alternative: Bring extra water for your dog to stay hydrated during the walk.
 ```
 
-The app remembers your last plan, so you can also just type `7pm` or `what about 7pm?` instead of the whole plan again.
-
-Type `help` to see what the app can do, or `quit` to close it.
-
 ## Known Limitations
 
-- It can only look about 4 days ahead. Beyond roughly 24 hours it uses one forecast for the whole day and all of Singapore, so that advice is less exact.
+- It can only look about 4 days ahead. Beyond roughly 24 hours it uses one official forecast for the whole day and all of Singapore, so that advice is less exact.
 - Only the 2-hour forecast is specific to an area. For later times the app uses one of five regions, and the matching of areas to regions in `weather.py` is an approximation.
-- It doesn't ask how long you'll be out. It warns you if rain is due within 2 hours of your start time, so it may miss rain that comes later than that.
-- It remembers only the last plan, and forgets it when the app closes.
-- The PSI is the current reading, not a forecast, so it may change before a later plan.
-- It does not check heat or lightning alerts.
+- The official forecast and the chance of rain come from two different services, so they sometimes disagree. The app uses whichever is worse.
+- The PSI is the current reading, not a forecast, so it isn't used for later days.
+- It treats every activity as outdoors, and it doesn't check heat stress or lightning alerts.
 
 ## Future Improvements
 
-- Add temperature to the advice.
-- For plans too far ahead to forecast, show the usual weather for that month.
-- Add a web page so it can be used without a terminal.
-- Add a web page that uses your phone's location, so you don't have to type where you are.
+- Use the phone's location, so you don't have to choose where you are.
+- Add heat stress (WBGT) and lightning alerts.

@@ -1,9 +1,10 @@
-"""Gets live Singapore forecasts from data.gov.sg and picks the right one."""
+"""Gets live weather, air quality, rain chance and UV, and picks the right values."""
 from datetime import datetime, timedelta, timezone
 
 import requests
 
 BASE_URL = "https://api-open.data.gov.sg/v2/real-time/api/"
+HOURLY_URL = "https://api.open-meteo.com/v1/forecast"
 SG_TIME = timezone(timedelta(hours=8))
 
 # The 24-hour forecast only knows 5 regions, so each area is matched to one.
@@ -45,11 +46,14 @@ def fetch_json(name):
 
 
 def fetch_forecasts():
-    """Return the newest 2-hour and 24-hour forecasts as a pair."""
+    """Return the newest 2-hour forecast, 24-hour forecast and area positions."""
     try:
-        two_hour = fetch_json("two-hr-forecast")["items"][0]
+        two_hour = fetch_json("two-hr-forecast")
         full_day = fetch_json("twenty-four-hr-forecast")["records"][0]
-        return two_hour, full_day
+        places = {area["name"]: (area["label_location"]["latitude"],
+                                 area["label_location"]["longitude"])
+                  for area in two_hour["area_metadata"]}
+        return two_hour["items"][0], full_day, places
     except (KeyError, IndexError, TypeError) as error:
         raise WeatherError("The weather service sent back no forecast. "
                            "Try again in a few minutes.") from error
@@ -72,13 +76,42 @@ def fetch_daily_outlook():
                            "Try again in a few minutes.") from error
 
 
-def fetch_psi(area):
-    """Return the current 24-hour PSI for an area's region, or None if unavailable."""
+def fetch_psi():
+    """Return the current 24-hour PSI for each region, or {} if unavailable."""
     try:
-        readings = fetch_json("psi")["items"][0]["readings"]
-        return int(readings["psi_twenty_four_hourly"][AREA_TO_REGION[area]])
+        readings = fetch_json("psi")["items"][0]["readings"]["psi_twenty_four_hourly"]
+        return {region: int(readings[region]) for region in REGION_AREAS}
     except (WeatherError, KeyError, IndexError, TypeError, ValueError):
-        return None  # air quality is an extra, so the app carries on without it
+        return {}  # air quality is an extra, so the app carries on without it
+
+
+def fetch_hourly(latitude, longitude):
+    """Return hourly rain chance, UV and feels-like for a spot, or [] if unavailable."""
+    settings = {"latitude": latitude, "longitude": longitude,
+                "hourly": "precipitation_probability,uv_index,apparent_temperature",
+                "timezone": "Asia/Singapore", "forecast_days": 6}
+    try:
+        response = requests.get(HOURLY_URL, params=settings, timeout=10)
+        response.raise_for_status()
+        hourly = response.json()["hourly"]
+        rows = zip(hourly["time"], hourly["precipitation_probability"],
+                   hourly["uv_index"], hourly["apparent_temperature"])
+        return [{"time": datetime.fromisoformat(time).replace(tzinfo=SG_TIME),
+                 "rain_chance": rain, "uv": uv, "feels_like": feels}
+                for time, rain, uv, feels in rows]
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        return []  # also an extra: the official forecast still works without it
+
+
+def hour_at(hourly, when):
+    """Return the hourly values that cover a time, or None values if missing."""
+    # Open-Meteo stamps rain chance and UV at the END of the hour they describe,
+    # so a plan at 11:00 or 11:30 needs the row stamped 12:00.
+    stamp = when.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    for row in hourly:
+        if row["time"] == stamp:
+            return row
+    return {"time": stamp, "rain_chance": None, "uv": None, "feels_like": None}
 
 
 def psi_band(psi):
@@ -88,6 +121,14 @@ def psi_band(psi):
         if psi <= limit:
             return name
     return "Hazardous"
+
+
+def uv_band(uv):
+    """Return NEA's name for a UV index value."""
+    for limit, name in ((2, "Low"), (5, "Moderate"), (7, "High"), (10, "Very high")):
+        if round(uv) <= limit:
+            return name
+    return "Extreme"
 
 
 def covers(period, when):
@@ -156,24 +197,14 @@ def find_rain_soon(area, when, two_hour, full_day, hours=2):
     return None
 
 
-def region_outlook(area, full_day):
-    """Return every 24-hour period for an area's region, for alternatives."""
-    region = AREA_TO_REGION[area]
-    return [{"period": label(period["timePeriod"]),
-             "forecast": period["regions"][region]["text"]}
-            for period in full_day["periods"]]
-
-
 # Runs only with "python weather.py", not when another file imports this one.
 if __name__ == "__main__":
     try:
-        two_hour, full_day = fetch_forecasts()
         now = datetime.now(SG_TIME)
+        two_hour, full_day, places = fetch_forecasts()
         print("Clementi now:", pick_forecast("Clementi", now, two_hour, full_day))
-        print("PSI now:", fetch_psi("Clementi"))
-        print("Next periods:")
-        for item in region_outlook("Clementi", full_day):
-            print(" -", item["period"], "->", item["forecast"])
+        print("PSI now:", fetch_psi())
+        print("This hour:", hour_at(fetch_hourly(*places["Clementi"]), now))
         print("Next days:")
         for item in fetch_daily_outlook():
             print(" -", item["period"], "->", item["forecast"])

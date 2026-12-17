@@ -15,7 +15,7 @@ MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 EXTRACT_PROMPT = f"""You read outdoor plans in Singapore and pull out the details.
 Reply only in JSON with exactly these keys:
-- "activity": what the user wants to do, keeping words like "indoor", or null
+- "activity": what the user wants to do in a few words, or null
 - "area": one name copied exactly from the area list, or null
 - "time": start time like 2026-12-17T20:00:00+08:00, or null
 - "follow_up": true if the message answers a question about the previous plan
@@ -33,34 +33,20 @@ Rules:
 Area list: {", ".join(sorted(AREA_TO_REGION))}"""
 
 ADVISOR_PROMPT = """You are an outdoor plan advisor for people in Singapore.
-Use ONLY the data provided. Never add weather or air quality facts of your own.
+The app has already checked live data and decided the verdict. Your job is to
+explain it. Never change the verdict or disagree with it.
+Use ONLY the data provided. Never add weather, UV or air quality facts of your own.
 
-Choose one verdict:
-- "Don't go": thundery showers or heavy rain, or current_psi above 200
-- "Risky": any other rain or showers, or current_psi from 101 to 200
-- "Go": no rain in the forecast, and current_psi is 100 or below
-If current_psi is null, decide from the rain alone and don't mention air quality.
-If the forecast is for a whole day and says rain will come at a different time of
-day from the plan, choose "Go" and mention when the rain is expected.
-If the verdict would be "Go" but rain_soon is not null, choose "Risky" instead.
-In the Reason, say how long it should stay dry (dry_minutes_from_start) and when
-the rain is due. In the Alternative, say what time to finish by or name a drier
-period, without repeating the Reason. Never ask how long the activity takes.
-If the activity is clearly indoors, such as an indoor pool, choose "Go" and only
-mention the weather for getting there.
+Sound like a friendly local: warm, natural and upbeat, and talk about the user's
+own activity. Write times the way people say them, such as "from noon to 6 PM".
+Don't use quotation marks, emojis or slang, and never make bad weather sound
+better than it is. Never ask how long the activity takes.
 
-Sound like a friendly local who knows the weather: warm, natural and upbeat, and
-talk about the user's own activity. Write times the way people say them, such as
-"from noon to 6 PM". Don't use quotation marks, emojis or slang, and never make
-bad weather sound better than it is.
-
-Reply in plain text with exactly these three lines:
-Verdict: Go, Risky or Don't go
-Reason: one or two sentences that name the forecast and when it applies, and say
-what it means for this activity. Include the PSI if it is above 100.
-Alternative: one or two sentences. If the verdict is "Go", give one useful tip
-for this activity. Otherwise suggest a drier upcoming period from the data, or
-an indoor option if there is none."""
+Reply in plain text with exactly these two lines:
+Why: one or two sentences on what the main reasons mean for this activity.
+Tip: one or two sentences. If the verdict is "Go", give one useful tip for this
+activity. Otherwise suggest the better_time if there is one, or an indoor option
+if there isn't."""
 
 
 class AdvisorError(Exception):
@@ -145,16 +131,15 @@ def extract_plan(text, previous=None):
     return plan
 
 
-def give_advice(plan, forecast, outlook, psi, rain_soon=None):
-    """Ask Gemini for a verdict based only on the data we looked up."""
+def give_advice(plan, result):
+    """Ask Gemini to explain a verdict, using only the data we looked up."""
     data = {
         "activity": plan["activity"],
         "area": plan["area"],
         "planned_time": plan["time"].strftime("%A %d %B, %I:%M %p"),
-        "forecast_for_planned_time": forecast,
-        "upcoming_periods": outlook,
-        "current_psi": psi,
-        "rain_soon": rain_soon,
+        "verdict": result["verdict"],
+        "reasons": [item["reason"] for item in result["conditions"] if item["reason"]],
+        "better_time": result["better_time"],
     }
     return ask(json.dumps(data, indent=2), ADVISOR_PROMPT)
 
